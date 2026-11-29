@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EnCode DeCodex · Interactive 3D DNA Simulator</title>
+<meta name="description" content="EnCode DeCodex: an interactive 3D DNA simulator. B-form double helix, base pairing, hydrogen bonds, grooves and DNA to mRNA transcription.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true">
+      <path d="M12 4c0 8 16 8 16 16s-16 8-16 16" fill="none" stroke="#7c9cff" stroke-width="3" stroke-linecap="round"/>
+      <path d="M28 4c0 8-16 8-16 16s16 8 16 16" fill="none" stroke="#5eead4" stroke-width="3" stroke-linecap="round"/>
+      <path d="M14 9h12M17 14h6M17 26h6M14 31h12" stroke="#e6ecf8" stroke-width="2" stroke-linecap="round" opacity=".7"/>
+    </svg>
+    <div>
+      <h1>EnCode DeCodex <button class="copy-btn" id="t-credits" aria-label="Credits" aria-haspopup="dialog">©</button></h1>
+      <p>Interactive 3D DNA Simulator</p>
+    </div>
+  </div>
+  <nav class="model-switch" id="model-switch" aria-label="DNA model">
+    <button data-mode="helix" class="on">Helix</button>
+    <button data-mode="replication">Replication</button>
+    <button data-mode="transcription">Transcription</button>
+    <button data-mode="builder">Builder</button>
+  </nav>
+</header>
+
+<main class="layout">
+  <!-- ================= STAGE ================= -->
+  <section class="stage" id="stage">
+    <div id="canvas-host"></div>
+
+    <div class="stage-head">
+      <div class="view-name"><span class="dot"></span><span id="view-title">Double Helix</span></div>
+    </div>
+
+    <div class="strand-seg" id="strand-seg" role="group" aria-label="Show strand">
+      <button data-strand="both" class="on">Both</button>
+      <button data-strand="coding">Coding</button>
+      <button data-strand="template">Template</button>
+    </div>
+
+    <div class="loader" id="loader" hidden>
+      <div class="loader-bar"><span id="loader-fill"></span></div>
+      <div class="loader-text" id="loader-text">Loading model</div>
+    </div>
+
+    <div class="lesson" id="lesson" hidden>
+      <div class="ls-top"><span id="ls-step">1 / 10</span><button class="fab xs" id="ls-close" aria-label="Close lesson" data-tip="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+      <h3 id="ls-title"></h3>
+      <p id="ls-text"></p>
+      <div class="ls-nav">
+        <button class="fab sm" id="ls-prev" aria-label="Previous step"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <div class="ls-dots" id="ls-dots"></div>
+        <button class="fab sm" id="ls-next" aria-label="Next step"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+      </div>
+    </div>
+
+    <div class="tooltip" id="tooltip"></div>
+    <div class="status" id="status"></div>
+
+    <div class="legend" id="legend"></div>
+
+    <div class="tray" id="tray">
+      <div class="tray-prompt" id="tray-prompt">Choose a nucleotide for the coding strand</div>
+      <div class="tray-row">
+        <button class="nuc" data-base="A" style="--c:#22c55e" data-tip="Adenine · purine" aria-label="Adenine">A</button>
+        <button class="nuc" data-base="T" style="--c:#ef4444" data-tip="Thymine · pyrimidine" aria-label="Thymine">T</button>
+        <button class="nuc" data-base="G" style="--c:#f59e0b" data-tip="Guanine · purine" aria-label="Guanine">G</button>
+        <button class="nuc" data-base="C" style="--c:#3b82f6" data-tip="Cytosine · pyrimidine" aria-label="Cytosine">C</button>
+      </div>
+    </div>
+
+    <div class="rail" role="toolbar" aria-label="View controls">
+      <button class="fab lesson-fab" id="t-lesson" data-tip="Guided lesson" aria-label="Guided lesson"><svg viewBox="0 0 24 24"><path d="M2 9l10-5 10 5-10 5zM6 11v5c3 2.5 9 2.5 12 0v-5M22 9v6"/></svg></button>
+      <span class="rail-gap"></span>
+      <button class="fab" id="t-rotate" data-tip="Rotate" aria-label="Auto-rotate"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/></svg></button>
+      <button class="fab" id="t-labels" data-tip="Base letters" aria-label="Base letters" data-views="helix replication transcription builder"><svg viewBox="0 0 24 24"><path d="M5 19 12 5l7 14M8 14h8"/></svg></button>
+      <button class="fab on" id="t-hbonds" data-tip="Hydrogen bonds" aria-label="Hydrogen bonds" data-views="helix replication transcription builder"><svg viewBox="0 0 24 24"><path d="M4 12h2M9 12h2M14 12h2M19 12h1M4 7h16M4 17h16"/></svg></button>
+      <button class="fab" id="t-dims" data-tip="Measure" aria-label="Measure" data-views="helix"><svg viewBox="0 0 24 24"><path d="M6 3v18M3 6l3-3 3 3M3 18l3 3 3-3M12 8h9M12 16h9"/></svg></button>
+      <button class="fab accent" id="t-rep" data-tip="Play / pause replication" aria-label="Play or pause replication" data-views="replication"><svg viewBox="0 0 24 24"><path d="M12 3v6M12 9 6 15v6M12 9l6 6v6"/></svg></button>
+      <button class="fab accent" id="t-tx" data-tip="Play / pause transcription" aria-label="Play or pause transcription" data-views="transcription"><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg></button>
+      <button class="fab" id="t-tl" data-tip="Translate" aria-label="Translate" data-views="transcription"><svg viewBox="0 0 24 24"><path d="M5 12a2 2 0 1 0 4 0 2 2 0 1 0-4 0M10 12a2 2 0 1 0 4 0 2 2 0 1 0-4 0M15 12a2 2 0 1 0 4 0 2 2 0 1 0-4 0"/></svg></button>
+      <span class="rail-gap"></span>
+      <button class="fab" id="t-key" data-tip="Colour key" aria-label="Colour key"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18M12 3a9 9 0 0 1 0 18M12 8v.01M12 11v5"/></svg></button>
+      <button class="fab" id="t-reset" data-tip="Reset view" aria-label="Reset view"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.3-5.6M4 4v5h5"/></svg></button>
+      <button class="fab" id="t-full" data-tip="Full screen" aria-label="Full screen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+    </div>
+  </section>
+
+  <!-- ================= PANEL ================= -->
+  <aside class="panel">
+    <div class="tabs" role="tablist">
+      <button class="tab on" data-tab="inspect">Inspect</button>
+      <button class="tab" data-tab="structure">Structure</button>
+      <button class="tab" data-tab="transcribe">Process</button>
+      <button class="tab" data-tab="models">Models</button>
+    </div>
+
+    <!-- INSPECT -->
+    <div class="pane on" id="pane-inspect">
+      <div class="card build-card">
+        <div class="card-h">Builder</div>
+        <div class="b-stats" id="b-stats"></div>
+        <div class="strands" id="b-strands"></div>
+        <p class="b-log" id="b-log"></p>
+        <div class="fab-row">
+          <button class="fab sm" id="b-auto" aria-pressed="false" data-tip="Auto-pair" aria-label="Auto-pair"><svg viewBox="0 0 24 24"><path d="M7 7h10v10H7zM3 12h4M17 12h4"/></svg></button>
+          <button class="fab sm" id="b-undo" data-tip="Undo" aria-label="Undo"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
+          <button class="fab sm" id="b-clear" data-tip="Clear" aria-label="Clear"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
+        </div>
+        <button class="btn wide" id="b-send">Transcribe this strand</button>
+        <p class="muted small">6 or more pairs needed.</p>
+      </div>
+      <div class="card build-card">
+        <div class="card-h">Pairing rules</div>
+        <div class="pairs">
+          <div class="pair-row"><b class="b-A">A</b><span>with</span><b class="b-T">T</b><em>2 H-bonds</em></div>
+          <div class="pair-row"><b class="b-G">G</b><span>with</span><b class="b-C">C</b><em>3 H-bonds</em></div>
+        </div>
+        <p class="muted small">Purine + purine is too wide. Pyrimidine + pyrimidine is too narrow. A–C and G–T are the right width but their hydrogen bonds do not match.</p>
+      </div>
+      <div class="card pair-card" id="pair-card">
+        <div class="empty">Tap a base pair in the helix to see its bases, ring type and hydrogen bonds.</div>
+      </div>
+
+      <div class="card normal-card">
+        <div class="card-h">Sequence</div>
+        <div class="strands" id="strands"></div>
+        <label class="field-l" for="seq-in">Coding strand, 5′ → 3′ (6 to 30 bases)</label>
+        <div class="seq-row">
+          <input id="seq-in" spellcheck="false" autocomplete="off" maxlength="30" value="ATGGCTAGCAAGTTCGACTGA">
+          <button class="btn" id="seq-apply">Build</button>
+        </div>
+        <div class="seq-row two">
+          <button class="btn ghost" id="seq-random">Random gene</button>
+          <button class="btn ghost" id="seq-example">Example</button>
+        </div>
+        <div class="seq-err" id="seq-err"></div>
+      </div>
+
+      <div class="card normal-card">
+        <div class="card-h">Base composition <span class="muted">· both strands</span></div>
+        <div id="comp"></div>
+        <div class="chargaff" id="chargaff"></div>
+      </div>
+    </div>
+
+    <!-- STRUCTURE -->
+    <div class="pane" id="pane-structure">
+      <div class="fact">
+        <h3>Double helix</h3>
+        <ul class="pts">
+          <li>Two polynucleotide strands, right-handed coil</li>
+          <li>Watson and Crick, 1953</li>
+          <li>X-ray data: Franklin and Wilkins</li>
+        </ul>
+      </div>
+      <div class="fact">
+        <h3>Nucleotides</h3>
+        <ul class="pts">
+          <li><b>Nucleoside</b> = base + pentose sugar (N-glycosidic bond)</li>
+          <li><b>Nucleotide</b> = nucleoside + phosphate at 5′ C (phosphoester bond)</li>
+          <li>Chain linked by <b>3′–5′ phosphodiester bonds</b></li>
+        </ul>
+      </div>
+      <div class="fact">
+        <h3>DNA vs RNA</h3>
+        <table class="dims">
+          <tr><td>Sugar</td><td>Deoxyribose · Ribose (2′-OH)</td></tr>
+          <tr><td>Bases</td><td>A G C T · A G C U</td></tr>
+          <tr><td>Strands</td><td>Double · Single</td></tr>
+          <tr><td>Stability</td><td>More stable · More reactive</td></tr>
+        </table>
+      </div>
+      <div class="fact">
+        <h3>Antiparallel strands</h3>
+        <ul class="pts">
+          <li>One strand 5′ → 3′, partner 3′ → 5′</li>
+          <li>Sugar–phosphate backbone outside</li>
+          <li>Bases stacked inside, 0.34 nm apart</li>
+        </ul>
+      </div>
+      <div class="fact">
+        <h3>Base pairing</h3>
+        <div class="pairs">
+          <div class="pair-row"><b class="b-A">A</b><span>pairs with</span><b class="b-T">T</b><em>2 H-bonds</em></div>
+          <div class="pair-row"><b class="b-G">G</b><span>pairs with</span><b class="b-C">C</b><em>3 H-bonds</em></div>
+        </div>
+        <ul class="pts">
+          <li>Purine always pairs with pyrimidine: width stays 2 nm</li>
+          <li>G–C rich DNA is harder to separate</li>
+          <li>Base stacking holds the helix more than H-bonds</li>
+        </ul>
+      </div>
+      <div class="fact">
+        <h3>Purines and pyrimidines</h3>
+        <div class="rings">
+          <figure>
+            <svg viewBox="0 0 120 60"><path d="M20 30 L33 14 L49 20 L49 40 L33 46 Z M49 20 L66 10 L83 20 L83 40 L66 50 L49 40" fill="none" stroke="#f59e0b" stroke-width="3" stroke-linejoin="round"/></svg>
+            <figcaption><b>Purines</b> A, G<br>double ring</figcaption>
+          </figure>
+          <figure>
+            <svg viewBox="0 0 120 60"><path d="M43 30 L51.5 15 L68.5 15 L77 30 L68.5 45 L51.5 45 Z" fill="none" stroke="#3b82f6" stroke-width="3" stroke-linejoin="round"/></svg>
+            <figcaption><b>Pyrimidines</b> C, T, U<br>single ring</figcaption>
+          </figure>
+        </div>
+      </div>
+      <div class="fact">
+        <h3>Chargaff's rules</h3>
+        <ul class="pts">
+          <li>%A = %T and %G = %C</li>
+          <li>Purines : pyrimidines = 1 : 1</li>
+          <li>Checked live in Inspect</li>
+        </ul>
+      </div>
+      <div class="fact">
+        <h3>B-DNA dimensions</h3>
+        <table class="dims">
+          <tr><td>Diameter</td><td>2.0 nm</td></tr>
+          <tr><td>Rise per bp</td><td>0.34 nm</td></tr>
+          <tr><td>bp per turn</td><td>10 (10.5 measured)</td></tr>
+          <tr><td>Pitch</td><td>3.4 nm (3.6 nm measured)</td></tr>
+          <tr><td>Twist per bp</td><td>36° (34.3° measured)</td></tr>
+          <tr><td>Grooves</td><td>Major 2.2 nm · Minor 1.2 nm</td></tr>
+        </table>
+        <ul class="pts muted small">
+          <li>NCERT values: 10 bp, 3.4 nm per turn</li>
+          <li>3D model uses measured 10.5 bp</li>
+          <li>Turn on Measure to see them on the helix</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- TRANSCRIPTION -->
+    <div class="pane" id="pane-transcribe">
+      <div class="card" data-mode="replication">
+        <div class="card-h">Replication <span class="muted">· DNA → DNA</span></div>
+        <ol class="steps" id="rep-steps">
+          <li data-step="unwind"><b>Unwinding</b> Helicase (DnaB), a ring of six subunits, slides along one strand 5′ → 3′ and unzips the two strands.</li>
+          <li data-step="copy"><b>Copying</b> Primase lays short RNA primers. DNA polymerase III adds one base at a time, 5′ → 3′, each matching the template base it faces: continuously on the leading strand, in Okazaki fragments on the lagging strand.</li>
+          <li data-step="ligase"><b>Joining</b> DNA polymerase I replaces each RNA primer with DNA (U becomes T), then DNA ligase seals the nick in the backbone.</li>
+          <li data-step="done"><b>Result</b> Two identical helices, each half old and half new.</li>
+        </ol>
+        <p class="muted small" id="rep-count"></p>
+        <div class="seq-row two">
+          <button class="btn" id="rep-play">Start replication</button>
+          <button class="btn ghost" id="rep-reset">Reset</button>
+        </div>
+      </div>
+      <div class="card" data-mode="transcription">
+        <div class="card-h">Transcription <span class="muted">· DNA → mRNA</span></div>
+        <ol class="steps" id="steps">
+          <li data-step="init"><b>Initiation</b> TFIIB helps RNA polymerase II bind the promoter and open the helix.</li>
+          <li data-step="elong"><b>Elongation</b> TFIIB leaves; RNA bases pair with the template strand and mRNA grows 5′ → 3′.</li>
+          <li data-step="term"><b>Termination</b> The mRNA is released and the DNA rewinds.</li>
+        </ol>
+        <div class="tx-lines" id="tx-lines"></div>
+        <div class="seq-row two">
+          <button class="btn" id="tx-play">Start transcription</button>
+          <button class="btn ghost" id="tx-reset">Reset</button>
+        </div>
+      </div>
+      <div class="card" data-mode="transcription">
+        <div class="card-h">Translation <span class="muted">· mRNA → protein</span></div>
+        <ol class="steps" id="tl-steps">
+          <li data-step="init"><b>Initiation</b> The ribosome finds the start codon AUG.</li>
+          <li data-step="elong"><b>Elongation</b> A charged tRNA whose anticodon pairs with the codon (antiparallel) brings its amino acid; a peptide bond joins it to the chain.</li>
+          <li data-step="term"><b>Termination</b> A stop codon releases the protein.</li>
+        </ol>
+        <div class="codons" id="codons"></div>
+        <p class="muted small" id="tl-note"></p>
+        <p class="muted small">Pink: tRNA anticodons, written 3′ → 5′ so each base lines up with the codon above it.</p>
+        <div class="protein"><span class="muted small">Protein</span><div id="protein"></div></div>
+        <div class="seq-row two">
+          <button class="btn" id="tl-play">Start translation</button>
+          <button class="btn ghost" id="tl-reset">Reset</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODELS -->
+    <div class="pane" id="pane-models">
+      <p class="muted small intro">Four modes, one molecule.</p>
+      <div class="model-card" data-mode="helix">
+        <h3>Helix</h3>
+        <p>Built live from your sequence with true B-DNA geometry. Tap a pair to focus on it and mutate it; show the coding or template strand on its own.</p>
+      </div>
+      <div class="model-card" data-mode="replication">
+        <h3>Replication</h3>
+        <p>Helicase opens the fork. DNA polymerase III adds bases one by one from RNA primers; polymerase I replaces the primers and ligase seals the nicks.</p>
+        <div class="by">"DNA pol III polymerization mode" and "DNA pol I (Klenow). E. coli." by <a href="https://sketchfab.com/cmenorsalvan" target="_blank" rel="noopener">cmenorsalvan</a> · <a href="https://skfb.ly/osXsR" target="_blank" rel="noopener">Pol III</a> · <a href="https://skfb.ly/6VTVV" target="_blank" rel="noopener">Pol I</a> · CC BY 4.0. Pol III shown without its bound DNA. DnaB helicase is drawn by the app: a two-tier ring of six subunits around the lagging-strand template.</div>
+      </div>
+      <div class="model-card" data-mode="transcription">
+        <h3>Transcription &amp; Translation</h3>
+        <p>RNA polymerase II (eukaryotic) copies the template strand into mRNA. TFIIB helps it start, then leaves. The ribosome then reads the codons and builds the protein.</p>
+        <div class="by">RNA Pol II &amp; TFIIB (yeast, PDB 1R5U) by <a href="https://sketchfab.com/wgurley" target="_blank" rel="noopener">wgDNA</a>, CC BY 4.0. Ribosome and tRNA generated in code.</div>
+      </div>
+      <div class="model-card" data-mode="builder">
+        <h3>Builder View</h3>
+        <p>Attach real base molecules one at a time. Pick a base for the coding strand, then choose its partner; only complementary pairs lock in with hydrogen bonds. The sugar–phosphate backbone grows with each nucleotide.</p>
+        <div class="by">Backbone: "Professional realistic DNA Fragment 3D model" by <a href="https://sketchfab.com/Eclipse-studios" target="_blank" rel="noopener">Eclipse-studios</a> · <a href="https://sketchfab.com/3d-models/professional-realistic-dna-fragment-3d-model-17cb3bb0472049f8aa0eda9c60db9cf5" target="_blank" rel="noopener">Sketchfab</a> · CC BY 4.0<br>
+          "Adenine" and "Thymine" by <a href="https://sketchfab.com/edumol" target="_blank" rel="noopener">Edumol</a> · CC BY 4.0<br>
+          "Guanine Molecule – 3D Structural Model" and "Cytosine Molecule – DNA/RNA Base" by <a href="https://sketchfab.com/naratech" target="_blank" rel="noopener">NaraXR</a> · CC BY-NC 4.0</div>
+      </div>
+      <p class="muted small">Models were recentred, scaled and recoloured for this app; the backbone strands were extracted from the fragment model and bent onto the builder helix. Licences: <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener">CC BY-NC 4.0</a> (non-commercial use only).</p>
+      <div class="keys">
+        <div class="card-h">Keyboard</div>
+        <div class="key-grid">
+          <kbd>1–4</kbd><span>Switch mode</span>
+          <kbd>Space</kbd><span>Rotate</span>
+          <kbd>L</kbd><span>Labels</span>
+          <kbd>H</kbd><span>H-bonds</span>
+          <kbd>D</kbd><span>Measure</span>
+          <kbd>T</kbd><span>Transcribe</span>
+          <kbd>Esc</kbd><span>Exit focus or lesson</span>
+          <kbd>← →</kbd><span>Lesson steps</span>
+          <kbd>R</kbd><span>Reset view</span>
+          <kbd>F</kbd><span>Full screen</span>
+          <kbd>A T G C</kbd><span>Attach (Builder)</span>
+          <kbd>U</kbd><span>Undo (Builder)</span>
+        </div>
+      </div>
+    </div>
+
+    <footer class="credit">EnCode DeCodex · Concept and Science: Aditya Sai Prasad, M.Sc Agri Entomology (ASRB NET) · GPL-3.0</footer>
+  </aside>
+</main>
+
+<script type="module" src="js/app.js"></script>
+
+<div class="credits-wrap" id="credits" hidden>
+  <div class="credits-card" role="dialog" aria-modal="true" aria-labelledby="cr-title">
+    <button class="cr-close" id="cr-close" aria-label="Close">×</button>
+    <h2 id="cr-title">EnCode DeCodex</h2>
+    <p class="cr-sub">Interactive 3D DNA Simulator</p>
+    <section>
+      <h3>Team</h3>
+      <dl class="cr-team">
+        <dt>Concept and Science</dt><dd>Aditya Sai Prasad, M.Sc Agri Entomology (ASRB NET)</dd>
+        <dt>Development</dt><dd>Anthropic Claude Opus 5.5</dd>
+        <dt>Image Generation</dt><dd>OpenAI Astra 6</dd>
+        <dt>Scientific Reasoning</dt><dd>Perplexity Sonar 2</dd>
+      </dl>
+    </section>
+    <section>
+      <h3>3D models</h3>
+      <div class="cr-scroll">
+        <table class="cr-table">
+          <tr><th>Model</th><th>Author</th><th>Licence</th></tr>
+          <tr><td><a href="https://sketchfab.com/3d-models/adenine-507fb58dd8ce466287e16a3c5d80d318" target="_blank" rel="noopener">Adenine</a></td><td><a href="https://sketchfab.com/edumol" target="_blank" rel="noopener">Edumol</a></td><td>CC BY 4.0</td></tr>
+          <tr><td><a href="https://skfb.ly/VMU6" target="_blank" rel="noopener">Thymine (and uracil, derived)</a></td><td><a href="https://sketchfab.com/edumol" target="_blank" rel="noopener">Edumol</a></td><td>CC BY 4.0</td></tr>
+          <tr><td><a href="https://sketchfab.com/3d-models/guanine-molecule-3d-structural-model-eec3eacdf5a5450b9f79a460fbb97f4a" target="_blank" rel="noopener">Guanine</a></td><td><a href="https://sketchfab.com/naratech" target="_blank" rel="noopener">NaraXR</a></td><td>CC BY-NC 4.0</td></tr>
+          <tr><td><a href="https://skfb.ly/pvBtS" target="_blank" rel="noopener">Cytosine</a></td><td><a href="https://sketchfab.com/naratech" target="_blank" rel="noopener">NaraXR</a></td><td>CC BY-NC 4.0</td></tr>
+          <tr><td><a href="https://sketchfab.com/3d-models/professional-realistic-dna-fragment-3d-model-17cb3bb0472049f8aa0eda9c60db9cf5" target="_blank" rel="noopener">DNA fragment (builder backbone)</a></td><td><a href="https://sketchfab.com/Eclipse-studios" target="_blank" rel="noopener">Eclipse-studios</a></td><td>CC BY 4.0</td></tr>
+          <tr><td><a href="https://skfb.ly/osXsR" target="_blank" rel="noopener">DNA polymerase III</a></td><td><a href="https://sketchfab.com/cmenorsalvan" target="_blank" rel="noopener">cmenorsalvan</a></td><td>CC BY 4.0</td></tr>
+          <tr><td><a href="https://skfb.ly/6VTVV" target="_blank" rel="noopener">DNA polymerase I (Klenow)</a></td><td><a href="https://sketchfab.com/cmenorsalvan" target="_blank" rel="noopener">cmenorsalvan</a></td><td>CC BY 4.0</td></tr>
+          <tr><td><a href="https://skfb.ly/6TIF8" target="_blank" rel="noopener">RNA polymerase II &amp; TFIIB</a></td><td><a href="https://sketchfab.com/wgurley" target="_blank" rel="noopener">wgDNA</a></td><td>CC BY 4.0</td></tr>
+          <tr><td>DnaB helicase, ribosome, tRNA, helix</td><td>Built in the app</td><td>GPL-3.0</td></tr>
+        </table>
+      </div>
+      <p class="cr-note">Models were compressed, recentred and recoloured; enzymes were split into parts so they can move. Guanine and cytosine are for non-commercial use only.</p>
+    </section>
+    <section>
+      <h3>Libraries and fonts</h3>
+      <dl class="cr-team">
+        <dt>Three.js r170</dt><dd>MIT</dd>
+        <dt>IBM Plex Sans</dt><dd>SIL OFL 1.1</dd>
+      </dl>
+    </section>
+    <p class="cr-foot">Code licensed GPL-3.0 · 3D models keep their own licences</p>
+  </div>
+</div>
+</body>
+</html>
